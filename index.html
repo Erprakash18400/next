@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UNIFIED_CORE // PORTFOLIO_V4.0</title>
+    <!-- Three.js for 3D elements -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --neon-primary: #00f3ff;
+            --neon-secondary: #ff00ff;
+            --bg-dark: #0a0a0c;
+            --terminal-green: #00ff41;
+            --font-main: 'Courier New', Courier, monospace;
+        }
+
+        /* Base Reset */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, html { 
+            height: 100%; 
+            background: var(--bg-dark); 
+            color: var(--neon-primary);
+            font-family: var(--font-main);
+            overflow: hidden;
+            transition: all 0.5s ease;
+        }
+
+        /* CRT Effects */
+        .crt::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 1000;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .crt::after {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: rgba(18, 16, 16, 0.1);
+            opacity: 0;
+            z-index: 1000;
+            pointer-events: none;
+            animation: flicker 0.15s infinite;
+        }
+
+        @keyframes flicker {
+            0% { opacity: 0.27861; }
+            5% { opacity: 0.34769; }
+            10% { opacity: 0.23604; }
+            100% { opacity: 0.2; }
+        }
+
+        /* Layout */
+        #canvas-container {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 1;
+        }
+
+        #ui-overlay {
+            position: relative;
+            z-index: 10;
+            height: 100vh;
+            display: grid;
+            grid-template-columns: 300px 1fr 300px;
+            padding: 20px;
+            gap: 20px;
+            pointer-events: none;
+        }
+
+        .panel {
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid var(--neon-primary);
+            padding: 15px;
+            pointer-events: auto;
+            overflow-y: auto;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.2);
+            position: relative;
+        }
+
+        /* Custom Scrollbar */
+        .panel::-webkit-scrollbar { width: 5px; }
+        .panel::-webkit-scrollbar-thumb { background: var(--neon-primary); }
+
+        /* Navigation / Modes */
+        .mode-selector {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .mode-btn {
+            background: transparent;
+            border: 1px solid var(--neon-primary);
+            color: var(--neon-primary);
+            padding: 10px;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-size: 12px;
+            transition: 0.3s;
+        }
+
+        .mode-btn:hover {
+            background: var(--neon-primary);
+            color: black;
+            box-shadow: 0 0 20px var(--neon-primary);
+        }
+
+        /* Terminal Style */
+        .terminal-text {
+            font-size: 14px;
+            line-height: 1.5;
+            margin-bottom: 20px;
+        }
+
+        .glitch-text {
+            animation: textGlitch 2s infinite;
+        }
+
+        @keyframes textGlitch {
+            0% { transform: skew(0deg); }
+            20% { transform: skew(10deg); opacity: 0.8; }
+            21% { transform: skew(-10deg); opacity: 1; }
+            22% { transform: skew(0deg); }
+        }
+
+        /* Mood Styles */
+        body.cute { --neon-primary: #ff80bf; --neon-secondary: #ffffff; }
+        body.angry { --neon-primary: #ff0000; --neon-secondary: #000000; animation: shake 0.5s infinite; }
+        body.horror { --neon-primary: #3d0000; --neon-secondary: #ffffff; filter: grayscale(0.5) contrast(2); }
+        body.romantic { --neon-primary: #ff4d4d; --neon-secondary: #ffd700; }
+        body.chill { --neon-primary: #4dffa6; --neon-secondary: #001a1a; }
+        body.glitchy { filter: hue-rotate(90deg); }
+
+        @keyframes shake {
+            0% { transform: translate(1px, 1px); }
+            50% { transform: translate(-1px, -2px); }
+            100% { transform: translate(1px, -1px); }
+        }
+
+        /* Header / Stats */
+        .header {
+            grid-column: 1 / 4;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--neon-primary);
+            padding-bottom: 10px;
+        }
+
+        .hobby-card {
+            margin-bottom: 15px;
+            border-left: 3px solid var(--neon-secondary);
+            padding-left: 10px;
+        }
+
+        /* Cryptic Terminal Input */
+        .terminal-input-container {
+            display: flex;
+            border-top: 1px solid var(--neon-primary);
+            margin-top: 20px;
+            padding-top: 10px;
+        }
+        #term-input {
+            background: transparent;
+            border: none;
+            color: var(--neon-primary);
+            flex-grow: 1;
+            outline: none;
+            font-family: inherit;
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 900px) {
+            #ui-overlay {
+                grid-template-columns: 1fr;
+                overflow-y: auto;
+            }
+            .panel { height: auto; }
+            .header { grid-column: 1; flex-direction: column; align-items: flex-start; }
+        }
+    </style>
+</head>
+<body class="crt">
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-overlay">
+        <!-- Header -->
+        <header class="header">
+            <div>
+                <h1 class="glitch-text">CORE_SYSTEM::USER_PORTFOLIO</h1>
+                <p>STATUS: <span id="status-text">INITIALIZING...</span></p>
+            </div>
+            <div style="text-align: right">
+                <p>JOURNALISM_MAJOR // CS_HS_GRAD</p>
+                <p id="clock">00:00:00</p>
+            </div>
+        </header>
+
+        <!-- Sidebar Left: Navigation & Modes -->
+        <aside class="panel">
+            <h3>RENDER_MODES</h3>
+            <div class="mode-selector">
+                <button class="mode-btn" onclick="setMode('default')">Standard</button>
+                <button class="mode-btn" onclick="setMode('cute')">Kawaii</button>
+                <button class="mode-btn" onclick="setMode('angry')">Rage</button>
+                <button class="mode-btn" onclick="setMode('horror')">The Void</button>
+                <button class="mode-btn" onclick="setMode('romantic')">L'Amour</button>
+                <button class="mode-btn" onclick="setMode('chill')">Zenith</button>
+                <button class="mode-btn" onclick="setMode('glitchy')">Fragmented</button>
+            </div>
+            <hr style="margin: 20px 0; border: 0.5px solid var(--neon-primary);">
+            <h3>SYSTEM_LOGS</h3>
+            <div id="logs" class="terminal-text" style="font-size: 10px; color: var(--neon-secondary);">
+                [LOG] Boot sequence complete.<br>
+                [LOG] Loading hobby modules...<br>
+                [LOG] Scanning for glitches...
+            </div>
+        </aside>
+
+        <!-- Center: Interaction/Main Content -->
+        <main style="display: flex; flex-direction: column; justify-content: flex-end;">
+            <div class="panel" style="height: 250px;">
+                <h3 id="panel-title">TERMINAL_COMMAND_CENTER</h3>
+                <div id="output" class="terminal-text">
+                    Welcome, Administrator. Type 'help' to see available commands or solve the puzzle for root access.
+                </div>
+                <div class="terminal-input-container">
+                    <span>> </span>
+                    <input type="text" id="term-input" autocomplete="off">
+                </div>
+            </div>
+        </main>
+
+        <!-- Sidebar Right: Hobbies & Info -->
+        <aside class="panel">
+            <h3>INTEREST_INDEX</h3>
+            <div class="hobby-card">
+                <strong>[01] THE_CODE</strong>
+                <p>CS background meets narrative logic. Writing clean scripts like poetry.</p>
+            </div>
+            <div class="hobby-card">
+                <strong>[02] ORATORY_ECHOES</strong>
+                <p>Addicted to TED Talks and Seminars. The intersection of ideas and delivery.</p>
+            </div>
+            <div class="hobby-card">
+                <strong>[03] SCRIBES_GUILD</strong>
+                <p>Journalism student by day, story architect by night. Reality is just raw data.</p>
+            </div>
+            <div class="hobby-card">
+                <strong>[04] BOOK_RITUALS</strong>
+                <p>Attending literary events. Physical pages in a digital world.</p>
+            </div>
+            <div style="margin-top: 40px; border: 1px dashed var(--neon-secondary); padding: 10px;">
+                <p style="font-size: 11px;">CRITICAL_ERROR: 0x889 - Puzzle Fragment Found.</p>
+                <p style="font-size: 10px; opacity: 0.5;">Hint: The code is hidden in the shadows of the 3D core.</p>
+            </div>
+        </aside>
+    </div>
+
+    <script>
+        // --- 3D SCENE SETUP ---
+        let scene, camera, renderer, object, particles;
+        let mode = 'default';
+
+        function init3D() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // Create a floating geometric "Heart of the Machine"
+            const geometry = new THREE.IcosahedronGeometry(2, 0);
+            const material = new THREE.MeshBasicMaterial({ 
+                color: 0x00f3ff, 
+                wireframe: true,
+                transparent: true,
+                opacity: 0.8
+            });
+            object = new THREE.Mesh(geometry, material);
+            scene.add(object);
+
+            // Add particle starfield
+            const starGeo = new THREE.BufferGeometry();
+            const starCount = 1000;
+            const posArray = new Float32Array(starCount * 3);
+            for(let i=0; i < starCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 20;
+            }
+            starGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            const starMat = new THREE.PointsMaterial({ size: 0.05, color: 0xffffff });
+            particles = new THREE.Points(starGeo, starMat);
+            scene.add(particles);
+
+            camera.position.z = 5;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            object.rotation.x += 0.01;
+            object.rotation.y += 0.01;
+            
+            // Interaction based on mode
+            if(mode === 'angry') {
+                object.scale.set(1.5, 1.5, 1.5);
+                object.rotation.x += 0.05;
+            } else if (mode === 'chill') {
+                object.scale.set(0.8, 0.8, 0.8);
+                object.rotation.x *= 0.1;
+            } else {
+                object.scale.set(1, 1, 1);
+            }
+
+            particles.rotation.y += 0.001;
+            renderer.render(scene, camera);
+        }
+
+        // --- CORE LOGIC ---
+        function setMode(m) {
+            mode = m;
+            document.body.className = 'crt ' + m;
+            const status = document.getElementById('status-text');
+            const colorMap = {
+                default: '#00f3ff',
+                cute: '#ff80bf',
+                angry: '#ff0000',
+                horror: '#1a0000',
+                romantic: '#ff4d4d',
+                chill: '#4dffa6',
+                glitchy: '#00ff41'
+            };
+            
+            status.innerText = m.toUpperCase() + "_MODE_ACTIVE";
+            object.material.color.setHex(parseInt(colorMap[m].replace('#', '0x')));
+            addLog(`Switched to ${m} protocol.`);
+            
+            if(m === 'horror') {
+                playSecretSound(0.1); // Simulated eerie feeling
+                document.getElementById('panel-title').innerText = "Y O U _ S H O U L D _ N O T _ B E _ H E R E";
+            } else {
+                document.getElementById('panel-title').innerText = "TERMINAL_COMMAND_CENTER";
+            }
+        }
+
+        function addLog(msg) {
+            const logs = document.getElementById('logs');
+            logs.innerHTML += `<br>[SYS] ${msg}`;
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        // --- TERMINAL COMMANDS ---
+        const input = document.getElementById('term-input');
+        const output = document.getElementById('output');
+
+        input.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                const cmd = this.value.toLowerCase().trim();
+                handleCommand(cmd);
+                this.value = '';
+            }
+        });
+
+        function handleCommand(cmd) {
+            let res = "";
+            switch(cmd) {
+                case 'help':
+                    res = "AVAILABLE: 'about', 'hobbies', 'contact', 'clear', 'identity', 'unlock'";
+                    break;
+                case 'about':
+                    res = "CS Major (HS) // Journalism Student (Uni). Merging data with storytelling.";
+                    break;
+                case 'hobbies':
+                    res = "Coding, Seminars, TED talks, Book events, Creative Writing.";
+                    break;
+                case 'identity':
+                    res = "ERR: 404 - Identity is a fluid construct. Check Journalism credentials.";
+                    break;
+                case 'unlock':
+                    res = "ENTER PASSCODE (Hint: The hidden number in the CSS is the key...)";
+                    break;
+                case '0x889':
+                    res = "ACCESS GRANTED. YOU ARE THE ARCHITECT. (Check the 3D core for a transformation)";
+                    object.geometry = new THREE.TorusKnotGeometry(1.5, 0.4, 100, 16);
+                    break;
+                case 'clear':
+                    output.innerHTML = "";
+                    return;
+                default:
+                    res = `COMMAND NOT FOUND: ${cmd}. Type 'help' for assistance.`;
+            }
+            output.innerHTML += `<div><span style="color:var(--neon-secondary)">> ${cmd}</span><br>${res}</div>`;
+            output.scrollTop = output.scrollHeight;
+        }
+
+        // --- UTILS ---
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').innerText = now.toTimeString().split(' ')[0];
+        }
+
+        function playSecretSound(freq) {
+            // Placeholder for audio logic if needed, using subtle visual cues for now
+            addLog("Frequency shift detected.");
+        }
+
+        // Window Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Initialize everything
+        window.onload = () => {
+            init3D();
+            animate();
+            setInterval(updateClock, 1000);
+            addLog("System link established.");
+            
+            // Random Error Messages (Easter Eggs)
+            setInterval(() => {
+                if(Math.random() > 0.95) {
+                    addLog("Warning: Narrative leakage detected in sector 7.");
+                }
+            }, 5000);
+        };
+    </script>
+</body>
+</html>
